@@ -482,3 +482,246 @@ class QualityImprovementEngine:
 
 ---
 *完了日: 2025年12月12日*
+
+## 柱選択機能の詳細設計
+
+### 1. **CLI オプション設計**
+
+```bash
+# 全ての柱を評価（デフォルト）
+strands-wa-review /path/to/project
+
+# 特定の柱のみ評価
+strands-wa-review /path/to/project --pillars security reliability
+
+# 短縮形オプション
+strands-wa-review /path/to/project -p sec rel perf
+
+# 柱の除外指定
+strands-wa-review /path/to/project --exclude-pillars sustainability
+
+# インタラクティブ選択
+strands-wa-review /path/to/project --interactive-pillars
+```
+
+### 2. **柱識別子の定義**
+
+```python
+PILLAR_IDENTIFIERS = {
+    # 完全名
+    "operational_excellence": "運用上の優秀性",
+    "security": "セキュリティ",
+    "reliability": "信頼性", 
+    "performance_efficiency": "パフォーマンス効率",
+    "cost_optimization": "コスト最適化",
+    "sustainability": "持続可能性",
+    
+    # 短縮形
+    "ops": "operational_excellence",
+    "sec": "security",
+    "rel": "reliability",
+    "perf": "performance_efficiency", 
+    "cost": "cost_optimization",
+    "sust": "sustainability"
+}
+```
+
+### 3. **設定ファイルでの柱選択**
+
+```yaml
+# wa-review-config.yaml
+analysis:
+  pillars:
+    operational_excellence:
+      enabled: true
+      weight: 1.0
+    security:
+      enabled: true
+      weight: 1.2  # セキュリティ重視
+    reliability:
+      enabled: false  # 今回は評価しない
+    performance_efficiency:
+      enabled: true
+      weight: 0.8
+    cost_optimization:
+      enabled: false  # 今回は評価しない
+    sustainability:
+      enabled: false  # 今回は評価しない
+
+  # または簡潔な指定
+  selected_pillars: ["security", "operational_excellence", "performance_efficiency"]
+```
+
+### 4. **インタラクティブ選択UI**
+
+```python
+class InteractivePillarSelector:
+    """インタラクティブ柱選択"""
+    
+    async def select_pillars(self) -> List[str]:
+        """対話的な柱選択"""
+        
+        print("評価したいWell-Architected Frameworkの柱を選択してください:")
+        print("(スペース区切りで複数選択可能、Enterで全選択)")
+        
+        pillars = [
+            ("1", "operational_excellence", "運用上の優秀性"),
+            ("2", "security", "セキュリティ"),
+            ("3", "reliability", "信頼性"),
+            ("4", "performance_efficiency", "パフォーマンス効率"),
+            ("5", "cost_optimization", "コスト最適化"),
+            ("6", "sustainability", "持続可能性")
+        ]
+        
+        for num, key, name in pillars:
+            print(f"  {num}. {name} ({key})")
+        
+        selection = input("\n選択 (例: 1 2 3 または sec rel perf): ").strip()
+        
+        if not selection:
+            # 全選択
+            return [key for _, key, _ in pillars]
+        
+        # 選択解析
+        selected = []
+        tokens = selection.split()
+        
+        for token in tokens:
+            if token.isdigit() and 1 <= int(token) <= 6:
+                # 数字選択
+                selected.append(pillars[int(token)-1][1])
+            elif token in PILLAR_IDENTIFIERS:
+                # 短縮形または完全��
+                pillar_key = PILLAR_IDENTIFIERS.get(token, token)
+                if pillar_key in [key for _, key, _ in pillars]:
+                    selected.append(pillar_key)
+        
+        return selected if selected else [key for _, key, _ in pillars]
+```
+
+### 5. **柱選択に基づく処理最適化**
+
+```python
+class OptimizedAnalysisEngine:
+    """最適化された分析エンジン"""
+    
+    def __init__(self, selected_pillars: List[str]):
+        self.selected_pillars = selected_pillars
+        self.required_analysis = self._determine_required_analysis()
+    
+    def _determine_required_analysis(self) -> Dict[str, bool]:
+        """選択された柱に基づいて必要な分析を決定"""
+        
+        analysis_requirements = {
+            "iam_analysis": False,
+            "encryption_analysis": False,
+            "network_analysis": False,
+            "scaling_analysis": False,
+            "backup_analysis": False,
+            "monitoring_analysis": False,
+            "cost_analysis": False,
+            "performance_analysis": False
+        }
+        
+        # 柱に応じて必要な分析を有効化
+        if "security" in self.selected_pillars:
+            analysis_requirements.update({
+                "iam_analysis": True,
+                "encryption_analysis": True,
+                "network_analysis": True
+            })
+        
+        if "reliability" in self.selected_pillars:
+            analysis_requirements.update({
+                "scaling_analysis": True,
+                "backup_analysis": True,
+                "monitoring_analysis": True
+            })
+        
+        if "cost_optimization" in self.selected_pillars:
+            analysis_requirements["cost_analysis"] = True
+        
+        if "performance_efficiency" in self.selected_pillars:
+            analysis_requirements["performance_analysis"] = True
+        
+        return analysis_requirements
+    
+    async def execute_optimized_analysis(self, technical_analysis: TechnicalAnalysis) -> OptimizedResult:
+        """最適化された分析実行"""
+        
+        self.log_thinking("選択された柱に基づいて分析を最適化します...")
+        
+        results = {}
+        
+        # 必要な分析のみ実行
+        if self.required_analysis["iam_analysis"]:
+            self.log_thinking("IAM分析を実行中...")
+            results["iam"] = await self._analyze_iam(technical_analysis)
+        
+        if self.required_analysis["encryption_analysis"]:
+            self.log_thinking("暗号化分析を実行中...")
+            results["encryption"] = await self._analyze_encryption(technical_analysis)
+        
+        # ... 他の分析も同様
+        
+        self.log_thinking(f"実行された分析: {list(results.keys())}")
+        
+        return OptimizedResult(
+            selected_pillars=self.selected_pillars,
+            analysis_results=results,
+            optimization_savings=self._calculate_time_savings()
+        )
+```
+
+### 6. **レポート生成の調整**
+
+```python
+class SelectivePillarReportGenerator:
+    """選択的柱レポート生成器"""
+    
+    def __init__(self, selected_pillars: List[str]):
+        self.selected_pillars = selected_pillars
+    
+    async def generate_report(self, evaluation: WAEvaluation) -> str:
+        """選択された柱のみのレポート生成"""
+        
+        report_sections = []
+        
+        # エグゼクティブサマリー
+        report_sections.append(self._generate_executive_summary(evaluation))
+        
+        # 選択された柱の詳細
+        for pillar in self.selected_pillars:
+            if pillar in evaluation.pillar_scores:
+                report_sections.append(
+                    self._generate_pillar_section(pillar, evaluation.pillar_scores[pillar])
+                )
+        
+        # 未評価柱の注記
+        unevaluated_pillars = set(WA_PILLARS) - set(self.selected_pillars)
+        if unevaluated_pillars:
+            report_sections.append(
+                self._generate_unevaluated_notice(unevaluated_pillars)
+            )
+        
+        return "\n\n".join(report_sections)
+    
+    def _generate_unevaluated_notice(self, unevaluated_pillars: Set[str]) -> str:
+        """未評価柱の注記生成"""
+        
+        pillar_names = [PILLAR_IDENTIFIERS[p] for p in unevaluated_pillars]
+        
+        return f"""
+## 未評価の柱
+
+以下の柱は今回の評価対象に含まれていません：
+{chr(10).join(f"- {name}" for name in pillar_names)}
+
+完全なWell-Architected評価を行う場合は、全ての柱を評価することを推奨します。
+        """
+```
+
+この修正により、ユーザーは必要な柱のみを選択して効率的な評価が可能になります。
+
+---
+*更新日: 2025年12月12日*
