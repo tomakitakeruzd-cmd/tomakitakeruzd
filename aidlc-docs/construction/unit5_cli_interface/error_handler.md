@@ -1,8 +1,4 @@
-# Unit5: CLI・インターフェースサービス - エラーハンドリングサービス設計
-
-## 概要
-CLI実行時のエラーハンドリング、エラーメッセージ整形、終了コード管理を行うサービスの設計を行います。
-ユーザーフレンドリーなエラー表示とCI/CD統合のための適切な終了コード管理を提供します。
+# Unit5: エラーハンドリングサービス設計
 
 ## ErrorHandler サービス設計
 
@@ -10,279 +6,506 @@ CLI実行時のエラーハンドリング、エラーメッセージ整形、�
 ```python
 import sys
 import traceback
-from typing import List, Optional, Dict, Any
-from .data_structures import CLIError, ErrorType, CLIConfig, LogLevel
+import logging
+from typing import List, Dict, Any, Optional
+from .data_structures import CLIError, ExecutionResult, CLIConfig
 
 class ErrorHandler:
-    """エラーハンドリング・メッセージ整形サービス"""
+    """エラーハンドリングサービス"""
     
     def __init__(self, config: CLIConfig):
         self.config = config
+        self.logger = logging.getLogger(__name__)
         self.error_history: List[CLIError] = []
-        self.warning_history: List[str] = []
     
-    def handle_error(self, error: Exception, context: Optional[str] = None) -> CLIError:
-        """例外をCLIErrorに変換して処理"""
-        cli_error = self._convert_exception_to_cli_error(error, context)
-        self.error_history.append(cli_error)
+    def handle_cli_error(self, error: CLIError) -> int:
+        """CLIエラーを処理して終了コードを返す"""
+        self.error_history.append(error)
         
-        # エラーログ出力
-        self._log_error(cli_error)
+        # エラーメッセージを表示
+        self._display_error(error)
         
-        return cli_error
+        # ログに記録
+        self._log_error(error)
+        
+        return error.get_exit_code()
     
-    def handle_validation_errors(self, errors: List[CLIError]) -> None:
-        """検証エラーの処理"""
-        for error in errors:
-            self.error_history.append(error)
-            self._log_error(error)
-    
-    def add_warning(self, message: str, details: Optional[str] = None) -> None:
-        """警告の追加"""
-        warning_msg = message
-        if details and self.config.verbose:
-            warning_msg += f" (詳細: {details})"
+    def handle_exception(self, exception: Exception, context: str = "") -> int:
+        """例外を処理してCLIErrorに変換"""
+        # 例外の種類に応じてCLIErrorを作成
+        cli_error = self._exception_to_cli_error(exception, context)
         
-        self.warning_history.append(warning_msg)
-        self._log_warning(warning_msg)
+        return self.handle_cli_error(cli_error)
     
-    def get_exit_code(self) -> int:
-        """適切な終了コードを取得"""
-        if not self.error_history:
-            return 0  # 成功
+    def handle_execution_result(self, execution_result: ExecutionResult) -> int:
+        """実行結果からエラーを処理"""
+        if execution_result.success:
+            return 0
         
-        # 最も重要なエラーの終了コードを返す
-        error_priorities = {
-            ErrorType.SYSTEM_ERROR: 3,
-            ErrorType.EXECUTION_ERROR: 2,
-            ErrorType.CONFIGURATION_ERROR: 1
+        # 実行結果のエラーを処理
+        for error_msg in execution_result.errors:
+            cli_error = CLIError(
+                error_type="execution",
+                error_code="EXEC_ERROR",
+                message=error_msg,
+                timestamp=execution_result.end_time
+            )
+            self.error_history.append(cli_error)
+        
+        # エラーサマリーを表示
+        self._display_execution_errors(execution_result)
+        
+        return execution_result.exit_code
+    
+    def _display_error(self, error: CLIError):
+        """エラーを表示"""
+        if self.config.quiet:
+            return
+        
+        # エラータイプに応じたアイコン
+        error_icons = {
+            "config": "⚙️",
+            "execution": "💥",
+            "system": "🔧",
+            "user": "👤"
         }
         
-        max_priority = 0
-        exit_code = 0
+        icon = error_icons.get(error.error_type, "❌")
         
-        for error in self.error_history:
-            priority = error_priorities.get(error.error_type, 1)
-            if priority > max_priority:
-                max_priority = priority
-                exit_code = error.exit_code
+        print(f"\n{icon} エラー [{error.error_code}]", file=sys.stderr)
+        print(f"   {error.message}", file=sys.stderr)
         
-        return exit_code
+        if error.details:
+            print(f"   詳細: {error.details}", file=sys.stderr)
+        
+        if error.unit and error.step:
+            print(f"   発生場所: {error.unit} - {error.step}", file=sys.stderr)
+        elif error.unit:
+            print(f"   発生場所: {error.unit}", file=sys.stderr)
+        
+        if error.suggestion:
+            print(f"   💡 解決方法: {error.suggestion}", file=sys.stderr)
+        
+        if error.documentation_link:
+            print(f"   📖 参考: {error.documentation_link}", file=sys.stderr)
     
-    def _convert_exception_to_cli_error(self, error: Exception, context: Optional[str] = None) -> CLIError:
+    def _display_execution_errors(self, execution_result: ExecutionResult):
+        """実行エラーサマリーを表示"""
+        if self.config.quiet:
+            return
+        
+        print("\n💥 実行エラーサマリー", file=sys.stderr)
+        print("=" * 40, file=sys.stderr)
+        
+        if execution_result.failed_units:
+            print("失敗したユニット:", file=sys.stderr)
+            for unit in execution_result.failed_units:
+                print(f"  ❌ {unit}", file=sys.stderr)
+        
+        if execution_result.errors:
+            print("\nエラー詳細:", file=sys.stderr)
+            for i, error in enumerate(execution_result.errors, 1):
+                print(f"  {i}. {error}", file=sys.stderr)
+        
+        if execution_result.warnings:
+            print("\n警告:", file=sys.stderr)
+            for i, warning in enumerate(execution_result.warnings, 1):
+                print(f"  {i}. {warning}", file=sys.stderr)
+        
+        print("=" * 40, file=sys.stderr)
+    
+    def _log_error(self, error: CLIError):
+        """エラーをログに記録"""
+        log_message = f"[{error.error_code}] {error.message}"
+        
+        if error.details:
+            log_message += f" - {error.details}"
+        
+        if error.unit:
+            log_message += f" (Unit: {error.unit}"
+            if error.step:
+                log_message += f", Step: {error.step}"
+            log_message += ")"
+        
+        # エラータイプに応じてログレベルを決定
+        if error.error_type in ["system", "execution"]:
+            self.logger.error(log_message)
+        else:
+            self.logger.warning(log_message)
+    
+    def _exception_to_cli_error(self, exception: Exception, context: str) -> CLIError:
         """例外をCLIErrorに変換"""
-        # 実装詳細は後述
-        pass
-    
-    def _log_error(self, error: CLIError) -> None:
-        """エラーログ出力"""
-        # 実装詳細は後述
-        pass
-    
-    def _log_warning(self, message: str) -> None:
-        """警告ログ出力"""
-        # 実装詳細は後述
-        pass
-```
-
-### 例外変換機能
-
-#### 例外タイプ別変換
-```python
-def _convert_exception_to_cli_error(self, error: Exception, context: Optional[str] = None) -> CLIError:
-    """例外をCLIErrorに変換"""
-    
-    # コンテキスト情報の構築
-    context_info = f" ({context})" if context else ""
-    
-    # 例外タイプ別の処理
-    if isinstance(error, FileNotFoundError):
-        return CLIError(
-            error_type=ErrorType.CONFIGURATION_ERROR,
-            message=f"ファイルまたはディレクトリが見つかりません{context_info}",
-            details=str(error),
-            file_path=getattr(error, 'filename', None)
-        )
-    
-    elif isinstance(error, PermissionError):
-        return CLIError(
-            error_type=ErrorType.CONFIGURATION_ERROR,
-            message=f"アクセス権限がありません{context_info}",
-            details=str(error),
-            file_path=getattr(error, 'filename', None)
-        )
-    
-    elif isinstance(error, ValueError):
-        return CLIError(
-            error_type=ErrorType.CONFIGURATION_ERROR,
-            message=f"設定値が無効です{context_info}",
-            details=str(error)
-        )
-    
-    elif isinstance(error, ImportError):
-        return CLIError(
-            error_type=ErrorType.SYSTEM_ERROR,
-            message=f"必要なモジュールが見つかりません{context_info}",
-            details=str(error)
-        )
-    
-    elif isinstance(error, TimeoutError):
-        return CLIError(
-            error_type=ErrorType.EXECUTION_ERROR,
-            message=f"処理がタイムアウトしました{context_info}",
-            details=str(error)
-        )
-    
-    elif isinstance(error, KeyboardInterrupt):
-        return CLIError(
-            error_type=ErrorType.EXECUTION_ERROR,
-            message="ユーザーによって処理が中断されました",
-            details="Ctrl+C が押されました"
-        )
-    
-    else:
-        # その他の例外
-        return CLIError(
-            error_type=ErrorType.EXECUTION_ERROR,
-            message=f"予期しないエラーが発生しました{context_info}",
-            details=str(error)
-        )
-
-def _extract_traceback_info(self, error: Exception) -> Optional[Dict[str, Any]]:
-    """トレースバック情報の抽出"""
-    if not self.config.verbose:
-        return None
-    
-    tb_info = traceback.extract_tb(error.__traceback__)
-    if not tb_info:
-        return None
-    
-    # 最後のフレーム情報を取得
-    last_frame = tb_info[-1]
-    
-    return {
-        'file_path': last_frame.filename,
-        'line_number': last_frame.lineno,
-        'function_name': last_frame.name,
-        'code_line': last_frame.line
-    }
-```
-
-### エラーメッセージ整形機能
-
-#### ユーザーフレンドリーメッセージ生成
-```python
-class ErrorMessageFormatter:
-    """エラーメッセージ整形サービス"""
-    
-    def __init__(self, config: CLIConfig):
-        self.config = config
-    
-    def format_error_message(self, error: CLIError) -> str:
-        """エラーメッセージの整形"""
+        error_type = "execution"
+        error_code = "UNKNOWN_ERROR"
+        message = str(exception)
+        details = ""
+        suggestion = ""
         
-        # 基本メッセージ
-        message_parts = []
-        message_parts.append(f"[{self._get_error_type_name(error.error_type)}] {error.message}")
+        # 例外の種類に応じて詳細を設定
+        if isinstance(exception, FileNotFoundError):
+            error_type = "config"
+            error_code = "FILE_NOT_FOUND"
+            suggestion = "ファイルパスを確認してください"
         
-        # ファイル情報
-        if error.file_path:
-            file_info = error.file_path
-            if error.line_number:
-                file_info += f":{error.line_number}"
-            message_parts.append(f"場所: {file_info}")
+        elif isinstance(exception, PermissionError):
+            error_type = "system"
+            error_code = "PERMISSION_DENIED"
+            suggestion = "ファイル・ディレクトリの権限を確認してください"
         
-        # 詳細情報（Verboseモード時）
-        if error.details and self.config.verbose:
-            message_parts.append(f"詳細: {error.details}")
+        elif isinstance(exception, TimeoutError):
+            error_type = "execution"
+            error_code = "TIMEOUT"
+            suggestion = f"--timeout オプションで制限時間を延長してください（現在: {self.config.timeout_seconds}秒）"
         
-        # 解決策の提案
-        suggestion = self._get_error_suggestion(error)
-        if suggestion:
-            message_parts.append(f"解決策: {suggestion}")
+        elif isinstance(exception, ValueError):
+            error_type = "config"
+            error_code = "INVALID_VALUE"
+            suggestion = "設定値を確認してください"
         
-        return "\n".join(message_parts)
+        elif isinstance(exception, KeyboardInterrupt):
+            error_type = "user"
+            error_code = "USER_INTERRUPTED"
+            message = "ユーザーによって実行が中断されました"
+            suggestion = "実行を完了させるには中断せずにお待ちください"
+        
+        elif isinstance(exception, MemoryError):
+            error_type = "system"
+            error_code = "OUT_OF_MEMORY"
+            message = "メモリ不足が発生しました"
+            suggestion = "より多くのメモリを持つ環境で実行するか、処理対象を分割してください"
+        
+        # デバッグ情報を追加
+        if self.config.verbose:
+            details = f"例外タイプ: {type(exception).__name__}"
+            if context:
+                details += f", コンテキスト: {context}"
+        
+        return CLIError(
+            error_type=error_type,
+            error_code=error_code,
+            message=message,
+            details=details,
+            suggestion=suggestion
+        )
     
-    def _get_error_type_name(self, error_type: ErrorType) -> str:
-        """エラータイプの日本語名取得"""
-        type_names = {
-            ErrorType.CONFIGURATION_ERROR: "設定エラー",
-            ErrorType.EXECUTION_ERROR: "実行エラー",
-            ErrorType.SYSTEM_ERROR: "システムエラー"
+    def get_error_summary(self) -> Dict[str, Any]:
+        """エラーサマリーを取得"""
+        error_counts = {}
+        for error in self.error_history:
+            error_counts[error.error_type] = error_counts.get(error.error_type, 0) + 1
+        
+        return {
+            "total_errors": len(self.error_history),
+            "error_counts": error_counts,
+            "recent_errors": [error.to_dict() for error in self.error_history[-5:]]
         }
-        return type_names.get(error_type, "エラー")
-    
-    def _get_error_suggestion(self, error: CLIError) -> Optional[str]:
-        """エラーに対する解決策提案"""
-        
-        # エラーメッセージに基づく提案
-        message_lower = error.message.lower()
-        
-        if "ファイルまたはディレクトリが見つかりません" in error.message:
-            return "指定されたパスが正しいか確認してください。相対パスの場合は現在のディレクトリからの位置を確認してください。"
-        
-        elif "アクセス権限がありません" in error.message:
-            return "ファイルやディレクトリの読み書き権限を確認してください。管理者権限が必要な場合があります。"
-        
-        elif "設定値が無効です" in error.message:
-            return "コマンドライン引数の値を確認してください。--help オプションで使用方法を確認できます。"
-        
-        elif "必要なモジュールが見つかりません" in error.message:
-            return "必要な依存関係がインストールされているか確認してください。pip install で必要なパッケージをインストールしてください。"
-        
-        elif "処理がタイムアウトしました" in error.message:
-            return "ネットワーク接続やシステムリソースを確認してください。大きなプロジェクトの場合は処理に時間がかかる場合があります。"
-        
-        elif "mvp" in message_lower or "サポートされていません" in error.message:
-            return "この機能はMVPバージョンではサポートされていません。将来のバージョンで対応予定です。"
-        
-        return None
 ```
 
-### 終了コード管理機能
+## 終了コード管理サービス
 
-#### ExitCodeManager クラス
+### ExitCodeManager
 ```python
 class ExitCodeManager:
     """終了コード管理サービス"""
     
     # 終了コード定義
     EXIT_SUCCESS = 0
-    EXIT_CONFIGURATION_ERROR = 1
+    EXIT_CONFIG_ERROR = 1
     EXIT_EXECUTION_ERROR = 2
     EXIT_SYSTEM_ERROR = 3
+    EXIT_USER_INTERRUPTED = 130  # SIGINT
     
     def __init__(self):
-        self.exit_code = self.EXIT_SUCCESS
-        self.exit_reason: Optional[str] = None
+        self.logger = logging.getLogger(__name__)
     
-    def set_exit_code(self, code: int, reason: Optional[str] = None) -> None:
-        """終了コード設定"""
-        # より重要なエラーコードを優先
-        if code > self.exit_code:
-            self.exit_code = code
-            self.exit_reason = reason
+    def get_exit_code(self, execution_result: ExecutionResult, 
+                     error_history: List[CLIError]) -> int:
+        """実行結果とエラー履歴から適切な終了コードを決定"""
+        
+        # 成功の場合
+        if execution_result.success and not error_history:
+            return self.EXIT_SUCCESS
+        
+        # エラー履歴から最も重要なエラータイプを特定
+        if error_history:
+            error_types = [error.error_type for error in error_history]
+            
+            # 優先度順でチェック
+            if "system" in error_types:
+                return self.EXIT_SYSTEM_ERROR
+            elif "execution" in error_types:
+                return self.EXIT_EXECUTION_ERROR
+            elif "config" in error_types or "user" in error_types:
+                return self.EXIT_CONFIG_ERROR
+        
+        # 実行結果の終了コードを使用
+        if execution_result.exit_code != 0:
+            return execution_result.exit_code
+        
+        # デフォルトは実行エラー
+        return self.EXIT_EXECUTION_ERROR
     
-    def set_exit_code_from_error(self, error: CLIError) -> None:
-        """CLIErrorから終了コード設定"""
-        self.set_exit_code(error.exit_code, error.message)
+    def get_exit_code_description(self, exit_code: int) -> str:
+        """終了コードの説明を取得"""
+        descriptions = {
+            self.EXIT_SUCCESS: "正常終了",
+            self.EXIT_CONFIG_ERROR: "設定エラー",
+            self.EXIT_EXECUTION_ERROR: "実行エラー", 
+            self.EXIT_SYSTEM_ERROR: "システムエラー",
+            self.EXIT_USER_INTERRUPTED: "ユーザー中断"
+        }
+        
+        return descriptions.get(exit_code, f"未知のエラー (コード: {exit_code})")
     
-    def get_exit_code(self) -> int:
-        """終了コード取得"""
-        return self.exit_code
-    
-    def get_exit_reason(self) -> Optional[str]:
-        """終了理由取得"""
-        return self.exit_reason
-    
-    def is_success(self) -> bool:
-        """成功判定"""
-        return self.exit_code == self.EXIT_SUCCESS
+    def log_exit_code(self, exit_code: int):
+        """終了コードをログに記録"""
+        description = self.get_exit_code_description(exit_code)
+        
+        if exit_code == self.EXIT_SUCCESS:
+            self.logger.info(f"プロセス終了: {description} (コード: {exit_code})")
+        else:
+            self.logger.error(f"プロセス終了: {description} (コード: {exit_code})")
 ```
 
-### 統合エラーハンドリングサービス
+## エラーメッセージ整形サービス
 
-#### IntegratedErrorHandler クラス
+### ErrorMessageFormatter
+```python
+class ErrorMessageFormatter:
+    """エラーメッセージ整形サービス"""
+    
+    def __init__(self, config: CLIConfig):
+        self.config = config
+        self.verbose = config.verbose
+    
+    def format_validation_errors(self, errors: List[str]) -> str:
+        """検証エラーを整形"""
+        if not errors:
+            return ""
+        
+        formatted = "⚠️  設定エラーが見つかりました:\n"
+        
+        for i, error in enumerate(errors, 1):
+            formatted += f"  {i}. {error}\n"
+        
+        formatted += "\n💡 ヘルプを表示するには: aidlc --help"
+        
+        return formatted
+    
+    def format_unit_error(self, unit_name: str, error_message: str, 
+                         suggestions: List[str] = None) -> str:
+        """ユニットエラーを整形"""
+        unit_display_names = {
+            "unit1_project_discovery": "プロジェクト発見",
+            "unit2_evaluation_engine": "評価エンジン",
+            "unit3_cdk_mcp_integration": "CDK統合",
+            "unit4_report_generation": "レポート生成"
+        }
+        
+        display_name = unit_display_names.get(unit_name, unit_name)
+        
+        formatted = f"❌ {display_name}でエラーが発生しました:\n"
+        formatted += f"   {error_message}\n"
+        
+        if suggestions:
+            formatted += "\n💡 解決方法:\n"
+            for suggestion in suggestions:
+                formatted += f"   • {suggestion}\n"
+        
+        return formatted
+    
+    def format_timeout_error(self, timeout_seconds: int) -> str:
+        """タイムアウトエラーを整形"""
+        formatted = f"⏰ 実行がタイムアウトしました ({timeout_seconds}秒)\n"
+        formatted += "\n💡 解決方法:\n"
+        formatted += f"   • --timeout オプションで制限時間を延長: aidlc --timeout {timeout_seconds * 2}\n"
+        formatted += "   • プロジェクトサイズを小さくして再実行\n"
+        formatted += "   • --verbose オプションで詳細ログを確認\n"
+        
+        return formatted
+    
+    def format_permission_error(self, path: str) -> str:
+        """権限エラーを整形"""
+        formatted = f"🔒 権限エラー: {path}\n"
+        formatted += "\n💡 解決方法:\n"
+        formatted += "   • ファイル・ディレクトリの権限を確認\n"
+        formatted += "   • 管理者権限で実行\n"
+        formatted += "   • 別の出力パスを指定: --output /path/to/writable/directory\n"
+        
+        return formatted
+    
+    def format_dependency_error(self, missing_dependencies: List[str]) -> str:
+        """依存関係エラーを整形"""
+        formatted = "📦 依存関係エラー:\n"
+        
+        for dep in missing_dependencies:
+            formatted += f"   • {dep} が見つかりません\n"
+        
+        formatted += "\n💡 解決方法:\n"
+        formatted += "   • 必要なパッケージをインストール\n"
+        formatted += "   • 仮想環境が正しく設定されているか確認\n"
+        formatted += "   • requirements.txt から依存関係をインストール\n"
+        
+        return formatted
+    
+    def format_user_friendly_error(self, error: CLIError) -> str:
+        """ユーザーフレンドリーなエラーメッセージを生成"""
+        # エラータイプ別の整形
+        if error.error_code == "FILE_NOT_FOUND":
+            return self._format_file_not_found_error(error)
+        elif error.error_code == "PERMISSION_DENIED":
+            return self.format_permission_error(error.details or "")
+        elif error.error_code == "TIMEOUT":
+            return self.format_timeout_error(600)  # デフォルト値
+        elif error.error_code == "INVALID_VALUE":
+            return self._format_invalid_value_error(error)
+        else:
+            return self._format_generic_error(error)
+    
+    def _format_file_not_found_error(self, error: CLIError) -> str:
+        """ファイル未発見エラーを整形"""
+        formatted = f"📁 ファイルが見つかりません: {error.message}\n"
+        formatted += "\n💡 解決方法:\n"
+        formatted += "   • ファイルパスが正しいか確認\n"
+        formatted += "   • ファイルが存在するか確認\n"
+        formatted += "   • 相対パスではなく絶対パスを使用\n"
+        
+        return formatted
+    
+    def _format_invalid_value_error(self, error: CLIError) -> str:
+        """無効な値エラーを整形"""
+        formatted = f"⚠️  無効な設定値: {error.message}\n"
+        
+        if error.suggestion:
+            formatted += f"\n💡 {error.suggestion}\n"
+        
+        formatted += "\n📖 使用可能な値については --help を参照してください"
+        
+        return formatted
+    
+    def _format_generic_error(self, error: CLIError) -> str:
+        """汎用エラーを整形"""
+        formatted = f"❌ エラー: {error.message}\n"
+        
+        if error.details and self.verbose:
+            formatted += f"   詳細: {error.details}\n"
+        
+        if error.suggestion:
+            formatted += f"\n💡 {error.suggestion}\n"
+        
+        if error.documentation_link:
+            formatted += f"\n📖 参考: {error.documentation_link}\n"
+        
+        return formatted
+```
+
+## 例外キャッチャーサービス
+
+### GlobalExceptionHandler
+```python
+import signal
+import atexit
+from contextlib import contextmanager
+
+class GlobalExceptionHandler:
+    """グローバル例外ハンドラー"""
+    
+    def __init__(self, error_handler: ErrorHandler):
+        self.error_handler = error_handler
+        self.logger = logging.getLogger(__name__)
+        self.cleanup_functions: List[Callable] = []
+    
+    def setup_global_handlers(self):
+        """グローバル例外ハンドラーを設定"""
+        # 未処理例外ハンドラー
+        sys.excepthook = self._handle_unhandled_exception
+        
+        # シグナルハンドラー
+        signal.signal(signal.SIGINT, self._handle_sigint)
+        signal.signal(signal.SIGTERM, self._handle_sigterm)
+        
+        # 終了時クリーンアップ
+        atexit.register(self._cleanup_on_exit)
+    
+    def _handle_unhandled_exception(self, exc_type, exc_value, exc_traceback):
+        """未処理例外を処理"""
+        if issubclass(exc_type, KeyboardInterrupt):
+            # KeyboardInterruptは別途処理
+            self._handle_keyboard_interrupt()
+            return
+        
+        # 例外情報をログに記録
+        self.logger.error(
+            "未処理例外が発生しました",
+            exc_info=(exc_type, exc_value, exc_traceback)
+        )
+        
+        # CLIErrorに変換して処理
+        cli_error = CLIError(
+            error_type="system",
+            error_code="UNHANDLED_EXCEPTION",
+            message=f"予期しないエラーが発生しました: {exc_value}",
+            details=f"例外タイプ: {exc_type.__name__}"
+        )
+        
+        exit_code = self.error_handler.handle_cli_error(cli_error)
+        sys.exit(exit_code)
+    
+    def _handle_sigint(self, signum, frame):
+        """SIGINT (Ctrl+C) を処理"""
+        self._handle_keyboard_interrupt()
+    
+    def _handle_sigterm(self, signum, frame):
+        """SIGTERM を処理"""
+        self.logger.info("SIGTERM を受信しました。プロセスを終了します。")
+        self._cleanup_and_exit(ExitCodeManager.EXIT_USER_INTERRUPTED)
+    
+    def _handle_keyboard_interrupt(self):
+        """キーボード割り込みを処理"""
+        print("\n\n⚠️  実行が中断されました", file=sys.stderr)
+        
+        cli_error = CLIError(
+            error_type="user",
+            error_code="USER_INTERRUPTED",
+            message="ユーザーによって実行が中断されました"
+        )
+        
+        exit_code = self.error_handler.handle_cli_error(cli_error)
+        self._cleanup_and_exit(exit_code)
+    
+    def _cleanup_and_exit(self, exit_code: int):
+        """クリーンアップして終了"""
+        # 登録されたクリーンアップ関数を実行
+        for cleanup_func in self.cleanup_functions:
+            try:
+                cleanup_func()
+            except Exception as e:
+                self.logger.error(f"クリーンアップエラー: {e}")
+        
+        sys.exit(exit_code)
+    
+    def _cleanup_on_exit(self):
+        """終了時クリーンアップ"""
+        self.logger.debug("プロセス終了時クリーンアップを実行")
+    
+    def register_cleanup(self, cleanup_func: Callable):
+        """クリーンアップ関数を登録"""
+        self.cleanup_functions.append(cleanup_func)
+    
+    @contextmanager
+    def error_context(self, context_name: str):
+        """エラーコンテキストマネージャー"""
+        try:
+            yield
+        except Exception as e:
+            # コンテキスト情報付きでエラーを処理
+            exit_code = self.error_handler.handle_exception(e, context_name)
+            sys.exit(exit_code)
+```
+
+## 統合エラーハンドリングサービス
+
+### IntegratedErrorHandler
 ```python
 class IntegratedErrorHandler:
     """統合エラーハンドリングサービス"""
@@ -290,130 +513,55 @@ class IntegratedErrorHandler:
     def __init__(self, config: CLIConfig):
         self.config = config
         self.error_handler = ErrorHandler(config)
-        self.message_formatter = ErrorMessageFormatter(config)
         self.exit_code_manager = ExitCodeManager()
-    
-    def handle_exception(self, error: Exception, context: Optional[str] = None) -> None:
-        """例外の統合処理"""
-        # CLIErrorに変換
-        cli_error = self.error_handler.handle_error(error, context)
+        self.message_formatter = ErrorMessageFormatter(config)
+        self.global_handler = GlobalExceptionHandler(self.error_handler)
         
-        # 終了コード設定
-        self.exit_code_manager.set_exit_code_from_error(cli_error)
-        
-        # エラーメッセージ表示
-        formatted_message = self.message_formatter.format_error_message(cli_error)
-        self._output_error_message(formatted_message)
+        # グローバルハンドラーを設定
+        self.global_handler.setup_global_handlers()
     
-    def handle_validation_errors(self, errors: List[CLIError]) -> None:
-        """検証エラーの統合処理"""
+    def handle_validation_errors(self, errors: List[str]) -> int:
+        """検証エラーを処理"""
         if not errors:
-            return
+            return 0
         
-        # エラー処理
-        self.error_handler.handle_validation_errors(errors)
+        # エラーメッセージを整形して表示
+        formatted_message = self.message_formatter.format_validation_errors(errors)
+        print(formatted_message, file=sys.stderr)
         
-        # 終了コード設定（最初のエラーを使用）
-        self.exit_code_manager.set_exit_code_from_error(errors[0])
+        # CLIErrorとして記録
+        cli_error = CLIError(
+            error_type="config",
+            error_code="VALIDATION_ERROR",
+            message="設定の検証に失敗しました",
+            details="; ".join(errors)
+        )
         
-        # エラーメッセージ表示
-        self._output_validation_errors(errors)
+        return self.error_handler.handle_cli_error(cli_error)
     
-    def add_warning(self, message: str, details: Optional[str] = None) -> None:
-        """警告追加"""
-        self.error_handler.add_warning(message, details)
+    def handle_execution_failure(self, execution_result: ExecutionResult) -> int:
+        """実行失敗を処理"""
+        return self.error_handler.handle_execution_result(execution_result)
     
-    def get_exit_code(self) -> int:
-        """終了コード取得"""
-        return self.exit_code_manager.get_exit_code()
-    
-    def has_errors(self) -> bool:
-        """エラー有無判定"""
-        return len(self.error_handler.error_history) > 0
-    
-    def has_warnings(self) -> bool:
-        """警告有無判定"""
-        return len(self.error_handler.warning_history) > 0
-    
-    def get_error_summary(self) -> Dict[str, Any]:
-        """エラーサマリー取得"""
-        return {
-            'error_count': len(self.error_handler.error_history),
-            'warning_count': len(self.error_handler.warning_history),
-            'exit_code': self.exit_code_manager.get_exit_code(),
-            'exit_reason': self.exit_code_manager.get_exit_reason(),
-            'errors': [str(error) for error in self.error_handler.error_history],
-            'warnings': self.error_handler.warning_history
-        }
-    
-    def _output_error_message(self, message: str) -> None:
-        """エラーメッセージ出力"""
-        sys.stderr.write(f"\n{message}\n")
-        sys.stderr.flush()
-    
-    def _output_validation_errors(self, errors: List[CLIError]) -> None:
-        """検証エラー出力"""
-        sys.stderr.write(f"\n設定に{len(errors)}件のエラーがあります:\n\n")
+    def get_final_exit_code(self, execution_result: ExecutionResult) -> int:
+        """最終的な終了コードを決定"""
+        exit_code = self.exit_code_manager.get_exit_code(
+            execution_result, 
+            self.error_handler.error_history
+        )
         
-        for i, error in enumerate(errors, 1):
-            formatted_message = self.message_formatter.format_error_message(error)
-            sys.stderr.write(f"{i}. {formatted_message}\n\n")
-        
-        sys.stderr.flush()
+        self.exit_code_manager.log_exit_code(exit_code)
+        return exit_code
+    
+    def register_cleanup(self, cleanup_func: Callable):
+        """クリーンアップ関数を登録"""
+        self.global_handler.register_cleanup(cleanup_func)
+    
+    def error_context(self, context_name: str):
+        """エラーコンテキストを取得"""
+        return self.global_handler.error_context(context_name)
 ```
-
-### ログ出力機能
-
-#### エラーログ出力実装
-```python
-def _log_error(self, error: CLIError) -> None:
-    """エラーログ出力"""
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    
-    # 基本ログメッセージ
-    log_message = f"[{timestamp}] [ERROR] {error.message}"
-    
-    # 詳細情報（Verboseモード時）
-    if self.config.verbose and error.details:
-        log_message += f"\n  詳細: {error.details}"
-    
-    # ファイル情報
-    if error.file_path:
-        log_message += f"\n  ファイル: {error.file_path}"
-        if error.line_number:
-            log_message += f":{error.line_number}"
-    
-    # 標準エラー出力
-    sys.stderr.write(log_message + "\n")
-    sys.stderr.flush()
-
-def _log_warning(self, message: str) -> None:
-    """警告ログ出力"""
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    log_message = f"[{timestamp}] [WARNING] {message}"
-    
-    # 標準エラー出力（警告レベル）
-    sys.stderr.write(log_message + "\n")
-    sys.stderr.flush()
-```
-
-## 設計方針
-
-### ユーザビリティの重視
-- 分かりやすいエラーメッセージ
-- 具体的な解決策の提案
-- 適切な情報レベルの提供
-
-### CI/CD統合対応
-- 明確な終了コード管理
-- 構造化されたエラー情報
-- 静寂モード対応
-
-### デバッグ支援
-- 詳細なトレースバック情報
-- コンテキスト情報の保持
-- エラー履歴の管理
 
 ---
 *作成日: 2025年12月13日*
-*ステップ5完了: エラーハンドリングサービス設計*
+*Unit5 - ステップ5: エラーハンドリングサービス設計*

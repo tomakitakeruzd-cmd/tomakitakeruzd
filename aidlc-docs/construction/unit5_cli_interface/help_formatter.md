@@ -1,607 +1,541 @@
-# Unit5: CLI・インターフェースサービス - ヘルプ・使用方法表示サービス設計
-
-## 概要
-ユーザーがCLIツールを効果的に使用できるよう、分かりやすいヘルプ表示、使用方法説明、コマンド例表示を提供するサービスの設計を行います。
+# Unit5: ヘルプ・使用方法表示サービス設計
 
 ## HelpFormatter サービス設計
 
 ### 基本クラス構造
 ```python
 import sys
-from typing import List, Dict, Any, Optional
-from .data_structures import CLIConfig, OutputFormat, LogLevel
+from typing import List, Dict, Any
+from .data_structures import CLIConfig
 
 class HelpFormatter:
     """ヘルプ・使用方法表示サービス"""
     
     def __init__(self):
-        self.tool_name = "aidlc"
+        self.app_name = "aidlc"
         self.version = "1.0.0-MVP"
         self.description = "AWS Well-Architected Framework レビューAIエージェント"
     
-    def show_help(self) -> None:
-        """基本ヘルプ表示"""
-        help_text = self._generate_help_text()
+    def show_help(self):
+        """メインヘルプを表示"""
+        help_text = self._generate_main_help()
         print(help_text)
     
-    def show_version(self) -> None:
-        """バージョン情報表示"""
-        version_text = self._generate_version_text()
+    def show_version(self):
+        """バージョン情報を表示"""
+        version_text = self._generate_version_info()
         print(version_text)
     
-    def show_examples(self) -> None:
-        """詳細な使用例表示"""
-        examples_text = self._generate_examples_text()
+    def show_examples(self):
+        """使用例を表示"""
+        examples_text = self._generate_examples()
         print(examples_text)
     
-    def show_quick_start(self) -> None:
-        """クイックスタートガイド表示"""
-        quick_start_text = self._generate_quick_start_text()
+    def show_quick_start(self):
+        """クイックスタートガイドを表示"""
+        quick_start_text = self._generate_quick_start()
         print(quick_start_text)
     
-    def _generate_help_text(self) -> str:
-        """ヘルプテキスト生成"""
-        # 実装詳細は後述
-        pass
-    
-    def _generate_version_text(self) -> str:
-        """バージョンテキスト生成"""
-        # 実装詳細は後述
-        pass
-    
-    def _generate_examples_text(self) -> str:
-        """使用例テキスト生成"""
-        # 実装詳細は後述
-        pass
-    
-    def _generate_quick_start_text(self) -> str:
-        """クイックスタートテキスト生成"""
-        # 実装詳細は後述
-        pass
-```
-
-### ヘルプテキスト生成機能
-
-#### 基本ヘルプ表示
-```python
-def _generate_help_text(self) -> str:
-    """基本ヘルプテキスト生成"""
-    
-    help_sections = []
-    
-    # ヘッダー
-    help_sections.append(self._generate_header())
-    
-    # 使用方法
-    help_sections.append(self._generate_usage_section())
-    
-    # 説明
-    help_sections.append(self._generate_description_section())
-    
-    # 引数
-    help_sections.append(self._generate_arguments_section())
-    
-    # オプション
-    help_sections.append(self._generate_options_section())
-    
-    # 使用例
-    help_sections.append(self._generate_basic_examples_section())
-    
-    # フッター
-    help_sections.append(self._generate_footer())
-    
-    return "\n\n".join(help_sections)
-
-def _generate_header(self) -> str:
-    """ヘッダー生成"""
-    return f"""
-{self.tool_name} - {self.description}
-バージョン: {self.version}
-"""
-
-def _generate_usage_section(self) -> str:
-    """使用方法セクション生成"""
-    return f"""使用方法:
-  {self.tool_name} <プロジェクトパス> [オプション]
-  {self.tool_name} --help
-  {self.tool_name} --version
-  {self.tool_name} --examples"""
-
-def _generate_description_section(self) -> str:
-    """説明セクション生成"""
-    return f"""説明:
-  {self.description}
-  
-  CDKプロジェクトを分析し、AWS Well-Architected Frameworkの
-  セキュリティ柱に基づいて評価を行い、改善提案レポートを生成します。
-  
-  MVPバージョンでは以下の機能を提供します:
-  - CDKプロジェクトの自動分析
-  - セキュリティ柱の評価（SEC 1,2,3,4,5,8,9）
-  - CDK Nag統合による追加分析
-  - Markdownレポート生成"""
-
-def _generate_arguments_section(self) -> str:
-    """引数セクション生成"""
-    return """必須引数:
-  プロジェクトパス    分析対象のCDKプロジェクトのパス
-                    例: ./my-cdk-project, /path/to/project"""
-
-def _generate_options_section(self) -> str:
-    """オプションセクション生成"""
-    return """オプション:
-  -h, --help           このヘルプメッセージを表示
-  --version            バージョン情報を表示
-  --examples           詳細な使用例を表示
-  
-  -p, --pillars PILLAR [PILLAR ...]
-                       評価対象の柱を指定 (デフォルト: security)
-                       選択可能: security, reliability, performance, cost, operational
-                       注意: MVPでは security のみサポート
-  
-  -o, --output PATH    レポート出力パス (デフォルト: {プロジェクトパス}/reports/)
-  
-  -f, --format FORMAT  出力形式 (デフォルト: markdown)
-                       選択可能: markdown, json
-                       注意: MVPでは markdown のみサポート
-  
-  -v, --verbose        詳細ログを出力
-  -q, --quiet          進捗表示を抑制（CI/CD用）
-  
-  --log-level LEVEL    ログレベル (デフォルト: info)
-                       選択可能: error, warning, info, debug"""
-
-def _generate_basic_examples_section(self) -> str:
-    """基本使用例セクション生成"""
-    return """基本的な使用例:
-  # 現在のディレクトリのCDKプロジェクトを分析
-  aidlc .
-  
-  # 指定したプロジェクトを分析
-  aidlc ./my-cdk-project
-  
-  # 出力パスを指定
-  aidlc ./my-cdk-project --output ./reports/
-  
-  # 詳細ログ付きで実行
-  aidlc ./my-cdk-project --verbose
-  
-  詳細な使用例: aidlc --examples"""
-
-def _generate_footer(self) -> str:
-    """フッター生成"""
-    return """詳細情報:
-  詳細な使用例:     aidlc --examples
-  クイックスタート: aidlc --quick-start
-  
-  問題が発生した場合は --verbose オプションを使用して
-  詳細なログを確認してください。"""
-```
-
-#### バージョン情報表示
-```python
-def _generate_version_text(self) -> str:
-    """バージョン情報テキスト生成"""
-    
-    import platform
-    import sys
-    
-    version_info = []
-    
-    # 基本情報
-    version_info.append(f"{self.tool_name} {self.version}")
-    version_info.append(f"")
-    
-    # システム情報
-    version_info.append("システム情報:")
-    version_info.append(f"  Python: {sys.version.split()[0]}")
-    version_info.append(f"  プラットフォーム: {platform.platform()}")
-    version_info.append(f"  アーキテクチャ: {platform.machine()}")
-    version_info.append(f"")
-    
-    # 機能情報
-    version_info.append("サポート機能 (MVP):")
-    version_info.append("  ✓ CDKプロジェクト分析")
-    version_info.append("  ✓ セキュリティ柱評価")
-    version_info.append("  ✓ CDK Nag統合")
-    version_info.append("  ✓ Markdownレポート生成")
-    version_info.append(f"")
-    
-    # 制限事項
-    version_info.append("制限事項 (MVP):")
-    version_info.append("  - セキュリティ柱のみサポート")
-    version_info.append("  - Markdown出力のみサポート")
-    version_info.append("  - 単一プロジェクト処理のみ")
-    version_info.append(f"")
-    
-    # 著作権
-    version_info.append("Copyright (c) 2025")
-    
-    return "\n".join(version_info)
-```
-
-### 詳細使用例表示機能
-
-#### 使用例テキスト生成
-```python
-def _generate_examples_text(self) -> str:
-    """詳細使用例テキスト生成"""
-    
-    examples_sections = []
-    
-    # ヘッダー
-    examples_sections.append("詳細な使用例")
-    examples_sections.append("=" * 50)
-    
-    # 基本的な使用例
-    examples_sections.append(self._generate_basic_usage_examples())
-    
-    # 出力制御の例
-    examples_sections.append(self._generate_output_control_examples())
-    
-    # CI/CD統合の例
-    examples_sections.append(self._generate_cicd_integration_examples())
-    
-    # デバッグ・トラブルシューティングの例
-    examples_sections.append(self._generate_debugging_examples())
-    
-    # 実際のプロジェクト例
-    examples_sections.append(self._generate_real_project_examples())
-    
-    return "\n\n".join(examples_sections)
-
-def _generate_basic_usage_examples(self) -> str:
-    """基本使用例生成"""
-    return """1. 基本的な使用方法
------------------
-
-# 現在のディレクトリを分析
-aidlc .
-
-# 指定したプロジェクトディレクトリを分析
-aidlc ./my-cdk-project
-
-# 絶対パスでプロジェクトを指定
-aidlc /home/user/projects/my-cdk-app
-
-実行結果:
-- プロジェクト分析が実行されます
-- セキュリティ柱の評価が行われます
-- ./my-cdk-project/reports/ にレポートが生成されます"""
-
-def _generate_output_control_examples(self) -> str:
-    """出力制御例生成"""
-    return """2. 出力制御
-----------
-
-# カスタム出力パスを指定
-aidlc ./my-cdk-project --output ./custom-reports/
-
-# 詳細ログ付きで実行
-aidlc ./my-cdk-project --verbose
-
-# 静寂モード（進捗表示なし）
-aidlc ./my-cdk-project --quiet
-
-# デバッグレベルのログ出力
-aidlc ./my-cdk-project --log-level debug --verbose
-
-出力例:
-- 通常: 進捗バーとサマリーを表示
-- --verbose: 詳細な処理情報を表示
-- --quiet: 結果のみを表示（CI/CD用）"""
-
-def _generate_cicd_integration_examples(self) -> str:
-    """CI/CD統合例生成"""
-    return """3. CI/CDパイプライン統合
-----------------------
-
-# GitHub Actions での使用例
-aidlc ./cdk-project --quiet --output ./reports/
-
-# 終了コードを確認する例
-aidlc ./cdk-project --quiet
-echo "終了コード: $?"
-
-# エラー時のみ詳細ログを出力
-aidlc ./cdk-project --quiet || aidlc ./cdk-project --verbose
-
-終了コード:
-- 0: 成功
-- 1: 設定エラー
-- 2: 実行エラー  
-- 3: システムエラー
-
-CI/CDでの活用:
-- 終了コードでビルド成功/失敗を判定
-- --quiet でログノイズを削減
-- レポートファイルをアーティファクトとして保存"""
-
-def _generate_debugging_examples(self) -> str:
-    """デバッグ例生成"""
-    return """4. デバッグ・トラブルシューティング
------------------------------
-
-# 問題発生時の詳細調査
-aidlc ./my-cdk-project --verbose --log-level debug
-
-# 特定のエラーの調査
-aidlc ./problematic-project --verbose 2> error.log
-
-# ヘルプとバージョン確認
-aidlc --help
-aidlc --version
-
-よくある問題と解決策:
-
-問題: "ファイルが見つかりません"
-解決: パスが正しいか確認、相対パスの場合は現在位置を確認
-
-問題: "アクセス権限がありません"  
-解決: ディレクトリの読み書き権限を確認
-
-問題: "MVPでサポートされていません"
-解決: セキュリティ柱のみ指定、markdown出力のみ使用"""
-
-def _generate_real_project_examples(self) -> str:
-    """実際のプロジェクト例生成"""
-    return """5. 実際のプロジェクト例
-------------------
-
-# 典型的なCDKプロジェクト構造での実行
-my-cdk-project/
-├── lib/
-│   ├── my-stack.ts
-│   └── constructs/
-├── bin/
-│   └── app.ts
-├── cdk.json
-└── package.json
-
-実行コマンド:
-aidlc ./my-cdk-project --verbose
-
-期待される出力:
-- プロジェクト分析: TypeScriptファイルを検出
-- セキュリティ評価: 7つのセキュリティ項目を評価
-- CDK Nag統合: 抑制設定を分析
-- レポート生成: ./my-cdk-project/reports/security-review.md
-
-# 大規模プロジェクトでの実行
-aidlc ./large-enterprise-project --output ./security-reports/ --quiet
-
-# 複数環境対応プロジェクトでの実行
-aidlc ./multi-env-project --verbose --log-level info"""
-```
-
-### クイックスタートガイド機能
-
-#### クイックスタート生成
-```python
-def _generate_quick_start_text(self) -> str:
-    """クイックスタートガイド生成"""
-    
-    quick_start_sections = []
-    
-    # ヘッダー
-    quick_start_sections.append("AIDLC クイックスタートガイド")
-    quick_start_sections.append("=" * 40)
-    
-    # 前提条件
-    quick_start_sections.append(self._generate_prerequisites_section())
-    
-    # インストール
-    quick_start_sections.append(self._generate_installation_section())
-    
-    # 最初の実行
-    quick_start_sections.append(self._generate_first_run_section())
-    
-    # 結果の確認
-    quick_start_sections.append(self._generate_result_check_section())
-    
-    # 次のステップ
-    quick_start_sections.append(self._generate_next_steps_section())
-    
-    return "\n\n".join(quick_start_sections)
-
-def _generate_prerequisites_section(self) -> str:
-    """前提条件セクション生成"""
-    return """1. 前提条件
-----------
-
-必要な環境:
-✓ Python 3.8 以上
-✓ CDKプロジェクト（TypeScript/JavaScript）
-✓ インターネット接続（MCP Server通信用）
-
-確認コマンド:
-python --version
-node --version
-cdk --version"""
-
-def _generate_installation_section(self) -> str:
-    """インストールセクション生成"""
-    return """2. インストール
-------------
-
-# パッケージのインストール
-pip install aidlc
-
-# インストール確認
-aidlc --version
-
-期待される出力:
-aidlc 1.0.0-MVP"""
-
-def _generate_first_run_section(self) -> str:
-    """最初の実行セクション生成"""
-    return """3. 最初の実行
-------------
-
-# CDKプロジェクトディレクトリに移動
-cd /path/to/your/cdk-project
-
-# 基本的な分析を実行
-aidlc .
-
-実行中の表示例:
-初期化中... [████████████████████████████████] 100%
-プロジェクト分析中... [████████████████████████████████] 100%
-Well-Architected評価中... [████████████████████████████████] 100%
-CDK-MCP統合分析中... [████████████████████████████████] 100%
-レポート生成中... [████████████████████████████████] 100%
-完了... [████████████████████████████████] 100%"""
-
-def _generate_result_check_section(self) -> str:
-    """結果確認セクション生成"""
-    return """4. 結果の確認
-------------
-
-生成されるファイル:
-./reports/
-├── security-review.md      # メインレポート
-├── executive-summary.md    # エグゼクティブサマリー
-└── action-plan.md         # アクションプラン
-
-# レポートの確認
-cat ./reports/security-review.md
-
-# ブラウザで確認（Markdownビューアー使用）
-# または任意のMarkdownエディタで開く"""
-
-def _generate_next_steps_section(self) -> str:
-    """次のステップセクション生成"""
-    return """5. 次のステップ
-------------
-
-詳細な使用方法:
-aidlc --examples
-
-カスタマイズ:
-# 出力パスの変更
-aidlc . --output ./custom-reports/
-
-# 詳細ログの確認
-aidlc . --verbose
-
-# CI/CDでの使用
-aidlc . --quiet
-
-トラブルシューティング:
-# 問題が発生した場合
-aidlc . --verbose --log-level debug
+    def _generate_main_help(self) -> str:
+        """メインヘルプテキストを生成"""
+        return f"""
+{self.app_name} - {self.description}
+
+使用方法:
+  {self.app_name} [オプション] <プロジェクトパス>
+
+引数:
+  プロジェクトパス          分析対象のCDKプロジェクトディレクトリ
+
+基本オプション:
+  -h, --help              このヘルプを表示
+  -v, --version           バージョン情報を表示
+  -o, --output PATH       レポート出力パス (デフォルト: ./reports)
+  -f, --format FORMAT     出力形式 [markdown|json|both] (デフォルト: markdown)
+  --verbose               詳細ログを出力
+  --quiet                 進捗表示を抑制 (CI/CD用)
+
+実行制御オプション:
+  --skip-discovery        プロジェクト発見をスキップ
+  --skip-evaluation       評価エンジンをスキップ
+  --skip-cdk              CDK統合をスキップ
+  --skip-report           レポート生成をスキップ
+
+出力制御オプション:
+  --no-action-plan        アクションプランを除外
+  --no-technical-details  技術的詳細を除外
+
+パフォーマンスオプション:
+  --timeout SECONDS       実行タイムアウト (デフォルト: 600秒)
+  --max-tasks NUM         最大並行タスク数 (デフォルト: 4)
+
+ログオプション:
+  --log-level LEVEL       ログレベル [DEBUG|INFO|WARNING|ERROR] (デフォルト: INFO)
+  --log-file PATH         ログファイル出力パス
+
+基本的な使用例:
+  {self.app_name} ./my-cdk-project
+  {self.app_name} ./my-cdk-project --output ./reports --verbose
+  {self.app_name} ./my-cdk-project --quiet --format json
+
+詳細な使用例: {self.app_name} --examples
+クイックスタート: {self.app_name} --quick-start
 
 サポート:
-- ヘルプ: aidlc --help
-- 使用例: aidlc --examples
-- バージョン: aidlc --version"""
+  GitHub: https://github.com/your-org/aidlc
+  ドキュメント: https://docs.aidlc.dev
+"""
+    
+    def _generate_version_info(self) -> str:
+        """バージョン情報を生成"""
+        return f"""
+{self.app_name} {self.version}
+
+{self.description}
+
+Copyright (c) 2025 AIDLC Project
+License: MIT License
+
+ビルド情報:
+  Python: {sys.version.split()[0]}
+  プラットフォーム: {sys.platform}
+
+コンポーネント:
+  • Unit1: プロジェクト発見サービス
+  • Unit2: 評価エンジン (セキュリティ柱)
+  • Unit3: CDK MCP統合
+  • Unit4: レポート生成・出力
+  • Unit5: CLI・インターフェース
+
+MVPバージョンの制限:
+  • セキュリティ柱のみサポート
+  • Markdownレポート出力のみ
+  • 単一プロジェクト処理のみ
+"""
+    
+    def _generate_examples(self) -> str:
+        """使用例を生成"""
+        return f"""
+{self.app_name} - 詳細な使用例
+
+1. 基本的な実行
+   {self.app_name} ./my-cdk-project
+   
+   → セキュリティ柱を評価し、./reports/ にMarkdownレポートを出力
+
+2. 出力パス指定
+   {self.app_name} ./my-cdk-project --output ./custom-reports/
+   
+   → 指定したパスにレポートを出力
+
+3. 詳細ログ付き実行
+   {self.app_name} ./my-cdk-project --verbose --log-level DEBUG
+   
+   → 詳細なログとデバッグ情報を出力
+
+4. CI/CDパイプライン統合
+   {self.app_name} ./my-cdk-project --quiet --format json --output ./reports/result.json
+   
+   → 進捗表示を抑制し、JSON形式で結果を出力
+   → 終了コードで成功/失敗を判定可能
+
+5. 部分実行 (デバッグ用)
+   {self.app_name} ./my-cdk-project --skip-report --verbose
+   
+   → レポート生成をスキップして評価のみ実行
+
+6. タイムアウト調整
+   {self.app_name} ./large-project --timeout 1200 --max-tasks 2
+   
+   → 大規模プロジェクト用にタイムアウトを20分に延長
+   → 並行タスク数を制限してメモリ使用量を抑制
+
+7. ログファイル出力
+   {self.app_name} ./my-cdk-project --log-file ./logs/aidlc.log --log-level DEBUG
+   
+   → 詳細ログをファイルに出力
+
+8. 最小限の出力
+   {self.app_name} ./my-cdk-project --no-action-plan --no-technical-details
+   
+   → アクションプランと技術詳細を除外したシンプルなレポート
+
+CI/CD統合例:
+
+GitHub Actions:
+```yaml
+- name: Run AIDLC Analysis
+  run: |
+    aidlc ./cdk-project --quiet --format json --output ./reports/
+    echo "exit_code=$?" >> $GITHUB_OUTPUT
+  id: aidlc
+
+- name: Upload Reports
+  uses: actions/upload-artifact@v3
+  with:
+    name: aidlc-reports
+    path: ./reports/
 ```
 
-### 統合ヘルプサービス
+Jenkins:
+```groovy
+stage('AIDLC Analysis') {{
+    script {{
+        def exitCode = sh(
+            script: 'aidlc ./cdk-project --quiet --format json',
+            returnStatus: true
+        )
+        
+        if (exitCode != 0) {{
+            error("AIDLC analysis failed with exit code: ${{exitCode}}")
+        }}
+    }}
+}}
+```
 
-#### IntegratedHelpService クラス
+終了コード:
+  0  - 成功
+  1  - 設定エラー
+  2  - 実行エラー
+  3  - システムエラー
+  130 - ユーザー中断 (Ctrl+C)
+"""
+    
+    def _generate_quick_start(self) -> str:
+        """クイックスタートガイドを生成"""
+        return f"""
+{self.app_name} - クイックスタートガイド
+
+🚀 5分で始めるAIDLC
+
+ステップ1: インストール確認
+  {self.app_name} --version
+  
+  → バージョン情報が表示されればインストール完了
+
+ステップ2: 基本実行
+  cd /path/to/your/cdk/project
+  {self.app_name} .
+  
+  → 現在のディレクトリを分析してレポートを生成
+
+ステップ3: 結果確認
+  ls ./reports/
+  
+  → 生成されたレポートファイルを確認
+  → *.md ファイルがMarkdownレポート
+  → *.csv ファイルがアクションプラン
+
+ステップ4: レポート閲覧
+  # Markdownビューアーで開く
+  code ./reports/your-project_report_*.md
+  
+  # ブラウザで開く (Markdown対応)
+  open ./reports/your-project_report_*.md
+
+📋 レポートの構成
+
+1. プロジェクト概要
+   - 基本情報とスコア
+   - 発見された問題の概要
+
+2. エグゼクティブサマリー
+   - 主要な発見事項
+   - 重要な指摘事項
+   - 即座に対応すべき項目
+
+3. 詳細評価結果
+   - セキュリティ柱の詳細分析
+   - 問題と推奨事項
+
+4. 改善アクションプラン
+   - 優先度別のアクション
+   - 実装手順とロードマップ
+
+5. 技術的付録
+   - CDK Nag分析結果
+   - 評価基準の説明
+
+🔧 よくある問題と解決方法
+
+問題: "プロジェクトパスが存在しません"
+解決: 正しいCDKプロジェクトディレクトリを指定
+      ls -la でファイル構成を確認
+
+問題: "権限エラー"
+解決: 出力ディレクトリの書き込み権限を確認
+      --output オプションで別のパスを指定
+
+問題: "実行がタイムアウト"
+解決: --timeout オプションで制限時間を延長
+      --max-tasks オプションで並行数を調整
+
+問題: "メモリ不足"
+解決: より多くのメモリを持つ環境で実行
+      --max-tasks 1 で並行処理を無効化
+
+📖 次のステップ
+
+• 詳細オプション: {self.app_name} --help
+• 使用例: {self.app_name} --examples
+• CI/CD統合: --quiet --format json オプションを使用
+• カスタマイズ: 将来のバージョンで設定ファイル対応予定
+
+🆘 サポート
+
+• GitHub Issues: https://github.com/your-org/aidlc/issues
+• ドキュメント: https://docs.aidlc.dev
+• FAQ: https://docs.aidlc.dev/faq
+"""
+
+    def show_command_help(self, command: str):
+        """特定コマンドのヘルプを表示"""
+        help_texts = {
+            "examples": self._generate_examples(),
+            "quick-start": self._generate_quick_start(),
+            "version": self._generate_version_info()
+        }
+        
+        if command in help_texts:
+            print(help_texts[command])
+        else:
+            print(f"未知のコマンド: {command}")
+            print("利用可能なコマンド: examples, quick-start, version")
+```
+
+## 対話的ヘルプサービス
+
+### InteractiveHelpService
+```python
+class InteractiveHelpService:
+    """対話的ヘルプサービス（将来拡張用）"""
+    
+    def __init__(self):
+        self.help_formatter = HelpFormatter()
+    
+    def start_interactive_help(self):
+        """対話的ヘルプを開始"""
+        print("🤖 AIDLC対話的ヘルプ")
+        print("終了するには 'quit' または 'exit' を入力してください\n")
+        
+        while True:
+            try:
+                user_input = input("aidlc-help> ").strip().lower()
+                
+                if user_input in ['quit', 'exit', 'q']:
+                    print("ヘルプを終了します。")
+                    break
+                elif user_input in ['help', 'h']:
+                    self._show_interactive_commands()
+                elif user_input == 'examples':
+                    self.help_formatter.show_examples()
+                elif user_input == 'quick-start':
+                    self.help_formatter.show_quick_start()
+                elif user_input == 'version':
+                    self.help_formatter.show_version()
+                elif user_input.startswith('search '):
+                    query = user_input[7:]
+                    self._search_help(query)
+                else:
+                    print(f"未知のコマンド: {user_input}")
+                    self._show_interactive_commands()
+                
+                print()  # 空行
+                
+            except KeyboardInterrupt:
+                print("\nヘルプを終了します。")
+                break
+            except EOFError:
+                print("\nヘルプを終了します。")
+                break
+    
+    def _show_interactive_commands(self):
+        """対話的コマンド一覧を表示"""
+        print("""
+利用可能なコマンド:
+  help, h          - このヘルプを表示
+  examples         - 使用例を表示
+  quick-start      - クイックスタートガイドを表示
+  version          - バージョン情報を表示
+  search <query>   - ヘルプ内容を検索
+  quit, exit, q    - ヘルプを終了
+""")
+    
+    def _search_help(self, query: str):
+        """ヘルプ内容を検索"""
+        # 簡易的な検索実装
+        search_targets = {
+            "examples": self.help_formatter._generate_examples(),
+            "quick-start": self.help_formatter._generate_quick_start(),
+            "main-help": self.help_formatter._generate_main_help(),
+            "version": self.help_formatter._generate_version_info()
+        }
+        
+        results = []
+        for section, content in search_targets.items():
+            if query.lower() in content.lower():
+                results.append(section)
+        
+        if results:
+            print(f"'{query}' が見つかったセクション:")
+            for result in results:
+                print(f"  • {result}")
+            print("\n詳細を見るには該当するコマンドを実行してください")
+        else:
+            print(f"'{query}' に関する情報が見つかりませんでした")
+```
+
+## エラー時ヘルプ表示サービス
+
+### ContextualHelpService
+```python
+class ContextualHelpService:
+    """コンテキスト依存ヘルプサービス"""
+    
+    def __init__(self):
+        self.help_formatter = HelpFormatter()
+    
+    def show_error_help(self, error_type: str, error_code: str):
+        """エラー時の関連ヘルプを表示"""
+        help_text = self._get_error_specific_help(error_type, error_code)
+        
+        if help_text:
+            print("\n📖 関連ヘルプ:")
+            print(help_text)
+        else:
+            print(f"\n💡 詳細なヘルプ: aidlc --help")
+    
+    def _get_error_specific_help(self, error_type: str, error_code: str) -> str:
+        """エラー固有のヘルプを取得"""
+        error_help_map = {
+            ("config", "FILE_NOT_FOUND"): """
+ファイルが見つからない場合:
+  • パスが正しいか確認: ls -la /path/to/project
+  • 相対パスではなく絶対パスを使用
+  • CDKプロジェクトディレクトリを指定しているか確認
+  
+例: aidlc /absolute/path/to/cdk/project
+""",
+            ("config", "PERMISSION_DENIED"): """
+権限エラーの場合:
+  • 出力ディレクトリの権限を確認: ls -ld ./reports
+  • 別の出力パスを指定: --output /tmp/aidlc-reports
+  • 管理者権限で実行: sudo aidlc ...
+  
+例: aidlc ./project --output ~/aidlc-reports
+""",
+            ("execution", "TIMEOUT"): """
+タイムアウトエラーの場合:
+  • 制限時間を延長: --timeout 1200 (20分)
+  • 並行タスク数を削減: --max-tasks 2
+  • 詳細ログで進捗確認: --verbose
+  
+例: aidlc ./large-project --timeout 1800 --max-tasks 1
+""",
+            ("config", "VALIDATION_ERROR"): """
+設定エラーの場合:
+  • 基本的な使用方法: aidlc --help
+  • 使用例を確認: aidlc --examples
+  • クイックスタート: aidlc --quick-start
+  
+基本形式: aidlc <プロジェクトパス> [オプション]
+"""
+        }
+        
+        return error_help_map.get((error_type, error_code), "")
+    
+    def show_first_time_help(self):
+        """初回実行時のヘルプを表示"""
+        print("""
+🎉 AIDLCへようこそ！
+
+初回実行の場合は、クイックスタートガイドをお読みください:
+  aidlc --quick-start
+
+基本的な使用方法:
+  aidlc ./your-cdk-project
+
+詳細なヘルプ:
+  aidlc --help
+""")
+    
+    def show_completion_help(self, execution_result):
+        """実行完了時のヘルプを表示"""
+        if not execution_result.success:
+            return
+        
+        print("""
+✨ 次のステップ:
+
+1. 生成されたレポートを確認
+   📄 Markdownレポート: ./reports/*.md
+   📊 アクションプラン: ./reports/*.csv
+
+2. 改善アクションを実行
+   レポート内の「改善アクションプラン」セクションを参照
+
+3. 定期的な実行
+   CI/CDパイプラインに統合: aidlc --examples
+
+4. フィードバック
+   GitHub Issues: https://github.com/your-org/aidlc/issues
+""")
+```
+
+## 統合ヘルプサービス
+
+### IntegratedHelpService
 ```python
 class IntegratedHelpService:
     """統合ヘルプサービス"""
     
     def __init__(self):
         self.help_formatter = HelpFormatter()
+        self.interactive_help = InteractiveHelpService()
+        self.contextual_help = ContextualHelpService()
     
-    def handle_help_request(self, help_type: str) -> None:
-        """ヘルプリクエスト処理"""
-        
-        if help_type == "help" or help_type == "h":
+    def handle_help_request(self, help_type: str = "main", **kwargs):
+        """ヘルプリクエストを処理"""
+        if help_type == "main":
             self.help_formatter.show_help()
-        
-        elif help_type == "version" or help_type == "v":
+        elif help_type == "version":
             self.help_formatter.show_version()
-        
         elif help_type == "examples":
             self.help_formatter.show_examples()
-        
         elif help_type == "quick-start":
             self.help_formatter.show_quick_start()
-        
+        elif help_type == "interactive":
+            self.interactive_help.start_interactive_help()
+        elif help_type == "error":
+            error_type = kwargs.get("error_type", "")
+            error_code = kwargs.get("error_code", "")
+            self.contextual_help.show_error_help(error_type, error_code)
+        elif help_type == "first-time":
+            self.contextual_help.show_first_time_help()
+        elif help_type == "completion":
+            execution_result = kwargs.get("execution_result")
+            self.contextual_help.show_completion_help(execution_result)
         else:
-            # 不明なヘルプタイプの場合は基本ヘルプを表示
+            print(f"未知のヘルプタイプ: {help_type}")
             self.help_formatter.show_help()
     
-    def show_context_help(self, error_context: Optional[str] = None) -> None:
-        """コンテキスト依存ヘルプ表示"""
+    def should_show_first_time_help(self) -> bool:
+        """初回実行時ヘルプを表示すべきかチェック"""
+        # 簡易的な実装（実際は設定ファイルや実行履歴をチェック）
+        import os
+        config_dir = os.path.expanduser("~/.aidlc")
+        first_run_marker = os.path.join(config_dir, ".first_run_complete")
         
-        if error_context:
-            print(f"\n{error_context} に関するヘルプ:")
-            
-            if "プロジェクトパス" in error_context:
-                self._show_project_path_help()
-            elif "柱" in error_context or "pillar" in error_context.lower():
-                self._show_pillars_help()
-            elif "出力" in error_context or "output" in error_context.lower():
-                self._show_output_help()
-            else:
-                print("詳細なヘルプは 'aidlc --help' を参照してください。")
-        else:
-            self.help_formatter.show_help()
-    
-    def _show_project_path_help(self) -> None:
-        """プロジェクトパスヘルプ"""
-        print("""
-プロジェクトパスの指定方法:
-- 相対パス: ./my-project, ../other-project
-- 絶対パス: /home/user/projects/my-project
-- 現在のディレクトリ: . または省略
-
-CDKプロジェクトの要件:
-- cdk.json ファイルが存在すること
-- lib/ ディレクトリにTypeScript/JavaScriptファイルが存在すること
-""")
-    
-    def _show_pillars_help(self) -> None:
-        """柱選択ヘルプ"""
-        print("""
-Well-Architected Framework の柱:
-- security: セキュリティ（MVPでサポート）
-- reliability: 信頼性（将来サポート予定）
-- performance: パフォーマンス効率性（将来サポート予定）
-- cost: コスト最適化（将来サポート予定）
-- operational: 運用上の優秀性（将来サポート予定）
-
-使用例:
-aidlc . --pillars security
-""")
-    
-    def _show_output_help(self) -> None:
-        """出力ヘルプ"""
-        print("""
-出力オプション:
-- デフォルト: {プロジェクトパス}/reports/
-- カスタムパス: --output ./custom-reports/
-- 形式: --format markdown（MVPではmarkdownのみ）
-
-生成されるファイル:
-- security-review.md: メインレポート
-- executive-summary.md: エグゼクティブサマリー
-- action-plan.md: アクションプラン
-""")
+        if not os.path.exists(first_run_marker):
+            # マーカーファイルを作成
+            os.makedirs(config_dir, exist_ok=True)
+            with open(first_run_marker, 'w') as f:
+                f.write("first_run_complete")
+            return True
+        
+        return False
 ```
-
-## 設計方針
-
-### ユーザビリティの重視
-- 段階的な情報提供（基本→詳細→専門）
-- 実用的な使用例の豊富な提供
-- コンテキスト依存ヘルプ
-
-### 学習支援
-- クイックスタートガイド
-- よくある問題と解決策
-- 実際のプロジェクト例
-
-### 保守性の確保
-- モジュール化されたヘルプ生成
-- 設定可能なヘルプ内容
-- 拡張可能な構造
 
 ---
 *作成日: 2025年12月13日*
-*ステップ6完了: ヘルプ・使用方法表示サービス設計*
+*Unit5 - ステップ6: ヘルプ・使用方法表示サービス設計*
