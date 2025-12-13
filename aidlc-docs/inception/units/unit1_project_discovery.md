@@ -46,7 +46,6 @@
 - [ ] プロジェクトタイプの自動判定（CDK TypeScript/Python、CloudFormation）
 - [ ] プロジェクト規模の評価（小・中・大規模）
 - [ ] 使用されているAWSサービスの一覧化
-- [ ] アーキテクチャパターンの初期識別
 - [ ] 分析戦略の自動決定と表示
 - [ ] 推定処理時間の算出
 
@@ -73,7 +72,6 @@ class ProjectInfo:
 class StructureAnalysis:
     scale: str  # "small", "medium", "large"
     aws_services: List[str]
-    architecture_patterns: List[str]
     
 class AnalysisStrategy:
     recommended_pillars: List[str]

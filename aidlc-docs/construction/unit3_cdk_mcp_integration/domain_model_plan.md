@@ -1,7 +1,7 @@
-# Unit3: CDK-MCP統合サービス - ドメインモデル設計計画
+# Unit3: CDK-MCP統合サービス - シンプル設計計画
 
 ## 作業概要
-Unit3のユーザーストーリー（US-009）を実装するためのドメインモデル設計を行います。
+Unit3のユーザーストーリー（US-009）を実装するためのシンプルな設計を行います。
 MVPではCDK Nagルール統合のみを対象とし、MCP Serverとの安定した連携を重視した設計を行います。
 
 ## 実装対象ユーザーストーリー（MVP版）
@@ -9,64 +9,47 @@ MVPではCDK Nagルール統合のみを対象とし、MCP Serverとの安定し
 
 ## 設計計画
 
-### ステップ1: ドメイン分析
-- [ ] CDK-MCP統合ドメインの責任範囲を分析
-- [ ] CDK Nagルールの種類と構造を調査
-- [ ] MCP Server通信パターンを分析
+### ステップ1: データ構造設計
+- [ ] MCPConnection データクラスの設計
+- [ ] NagAnalysisResult データクラスの設計
+- [ ] NagViolation データクラスの設計
+- [ ] NagSuppression データクラスの設計
 
-### ステップ2: MCP統合エンティティ設計
-- [ ] MCPConnection エンティティの設計
-- [ ] MCPServerStatus エンティティの設計
-- [ ] MCPToolRegistry エンティティの設計
+### ステップ2: MCP接続サービス設計
+- [ ] MCPConnector クラスの設計
+- [ ] 接続確立・維持ロジックの設計
+- [ ] 接続エラーハンドリングの設計
 
-### ステップ3: CDK Nag分析エンティティ設計
-- [ ] NagAnalysisResult エンティティの設計
-- [ ] NagViolation エンティティの設計
-- [ ] NagSuppression エンティティの設計
-- [ ] ComplianceReport エンティティの設計
+### ステップ3: CDK Nag実行サービス設計
+- [ ] NagExecutor クラスの設計
+- [ ] CDK Nagコマンド実行ロジックの設計
+- [ ] 結果パース処理の設計
 
-### ステップ4: 値オブジェクト設計
-- [ ] RuleId 値オブジェクトの設計
-- [ ] Severity 値オブジェクトの設計
-- [ ] FilePath 値オブジェクトの設計
-- [ ] LineNumber 値オブジェクトの設計
-- [ ] FixSuggestion 値オブジェクトの設計
+### ステップ4: 違反分析サービス設計
+- [ ] ViolationAnalyzer クラスの設計
+- [ ] 違反重要度判定ロジックの設計
+- [ ] 修正提案生成ロジックの設計
 
-### ステップ5: ドメインサービス設計
-- [ ] MCPConnectionService の設計
-- [ ] NagAnalysisService の設計
-- [ ] ViolationAnalysisService の設計
-- [ ] SuppressionValidationService の設計
+### ステップ5: 抑制検証サービス設計
+- [ ] SuppressionValidator クラスの設計
+- [ ] 抑制適切性評価ロジックの設計
+- [ ] 不適切な抑制検出ロジックの設計
 
-### ステップ6: MCP通信ドメインサービス設計
-- [ ] MCPCommandExecutor の設計
-- [ ] MCPResponseParser の設計
-- [ ] MCPErrorHandler の設計
+### ステップ6: 統合サービス設計
+- [ ] CDKMCPIntegrator クラスの設計
+- [ ] 処理オーケストレーションの設計
+- [ ] タイムアウト・リトライ処理の設計
 
-### ステップ7: リポジトリインターフェース設計
-- [ ] MCPServerRepository インターフェースの設計
-- [ ] NagRuleRepository インターフェースの設計
-- [ ] AnalysisResultRepository インターフェースの設計
+### ステップ7: 設定・例外処理設計
+- [ ] MCP設定管理の設計
+- [ ] 例外クラス群の設計
+- [ ] ログ・監視機能の設計
 
-### ステップ8: ドメインイベント設計
-- [ ] MCPConnectionEstablished イベントの設計
-- [ ] NagAnalysisCompleted イベントの設計
-- [ ] CriticalViolationDetected イベントの設計
-
-### ステップ9: 例外設計
-- [ ] MCPConnectionException の設計
-- [ ] NagAnalysisException の設計
-- [ ] RuleExecutionException の設計
-
-### ステップ10: 集約設計
-- [ ] CDKNagAnalysis 集約の設計
-- [ ] 集約の境界と不変条件の定義
-
-### ステップ11: 将来拡張への対応設計
+### ステップ8: 拡張機能設計
 - [ ] Solutions Constructs統合のための拡張ポイント設計
 - [ ] 新しいMCPツール追加のための拡張ポイント設計
 
-### ステップ12: ドメインモデル検証
+### ステップ9: 設計検証
 - [ ] ユーザーストーリーの受け入れ基準との整合性確認
 - [ ] Unit1, Unit2との連携インターフェース確認
 - [ ] MCP Server障害時の動作確認
@@ -94,4 +77,4 @@ MVPではCDK Nagルール統合のみを対象とし、MCP Serverとの安定し
 ---
 *作成日: 2025年12月13日*
 *対象ユニット: Unit3 - CDK-MCP統合サービス*
-*実装方針: MVPスコープ（CDK Nagルール統合のみ）に絞った設計*
+*実装方針: シンプルなサービス層アプローチでMVPスコープ（CDK Nagルール統合のみ）に絞った設計*
